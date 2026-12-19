@@ -34,7 +34,7 @@ fn encodes_zigzag_fixed_and_nested_messages() {
     pb.WriteFixed32Field(w, 4, 16909060);
     pb.WriteFixed64Field(w, 5, 72623859790382856);
     pb.WriteMessageField(w, 6, pb.Bytes(inner));
-    AssertEq(pb.Bytes(w), "180125040302012938000000000000081132020807");
+    AssertEq(pb.Bytes(w), "1801250403020129080706050403020132020807");
     let r = pb.NewReader(pb.Bytes(w));
     AssertEq(pb.ReadTag(r).Field, 3); AssertEq(pb.ReadSint64(r), -1);
     AssertEq(pb.ReadTag(r).Field, 4); AssertEq(pb.ReadFixed32(r), 16909060);
