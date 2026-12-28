@@ -1,0 +1,72 @@
+import "../src/lib.wang" as pb;
+
+@Test
+fn PreservesFullUnsignedAndSignedVarintBits() {
+    var w = pb.NewWriter();
+    var max: uint64 = 18446744073709551615;
+    pb.WriteUnsignedVarint(w, max);
+    AssertEq(pb.Bytes(w), "ffffffffffffffffff01");
+    var r = pb.NewReader(pb.Bytes(w));
+    AssertEq(pb.ReadUnsignedVarint(r), max);
+    Assert(pb.ReaderOk(r));
+    var signed = pb.NewReader(pb.Bytes(w));
+    AssertEq(pb.ReadVarint(signed), -1);
+    Assert(pb.ReaderOk(signed));
+    var min: int64 = -9223372036854775808;
+    var zig = pb.NewWriter();
+    pb.WriteSint64(zig, min);
+    AssertEq(pb.Bytes(zig), "ffffffffffffffffff01");
+    var zr = pb.NewReader(pb.Bytes(zig));
+    AssertEq(pb.ReadSint64(zr), min);
+    Assert(pb.ReaderOk(zr));
+}
+@Test
+fn RejectsOverflowTruncationAndMalformedLengths() {
+    var overflow = pb.NewReader("ffffffffffffffffff02");
+    pb.ReadUnsignedVarint(overflow);
+    Assert(!pb.ReaderOk(overflow));
+    AssertEq(overflow.Error, "varint_overflow");
+    AssertEq(overflow.Pos, 0);
+    var truncated = pb.NewReader("80");
+    pb.ReadVarint(truncated);
+    Assert(!pb.ReaderOk(truncated));
+    AssertEq(truncated.Pos, 0);
+    var bad = pb.NewReader("ffffffffffffffffffff");
+    Assert(!pb.SkipField(bad, 0));
+    var length = pb.NewReader("ffffffffffffffffff01");
+    pb.ReadBytesRaw(length);
+    Assert(!pb.ReaderOk(length));
+    AssertEq(length.Pos, 0);
+    var malformed = pb.NewReader("0z");
+    Assert(!pb.ReaderOk(malformed));
+}
+@Test
+fn RejectsBadTagsAndFixedTruncation() {
+    var nofield = pb.NewReader("00");
+    pb.ReadTag(nofield);
+    Assert(!pb.ReaderOk(nofield));
+    var badWire = pb.NewReader("0f");
+    pb.ReadTag(badWire);
+    Assert(!pb.ReaderOk(badWire));
+    var truncated = pb.NewReader("aabbcc");
+    Assert(!pb.SkipField(truncated, 5));
+    AssertEq(truncated.Pos, 0);
+}
+@Test
+fn FixedSignedBitsAndPackedMalformedInput() {
+    var w = pb.NewWriter();
+    pb.WriteSfixed64(w, -2);
+    pb.WriteSfixed32(w, -2);
+    AssertEq(pb.Bytes(w), "fefffffffffffffffeffffff");
+    var r = pb.NewReader(pb.Bytes(w));
+    AssertEq(pb.ReadFixed64(r), -2);
+    AssertEq(pb.ReadFixed32(r), 4294967294);
+    Assert(pb.ReaderOk(r));
+    var bad = pb.ReadPackedVarintsChecked("0180");
+    Assert(!bad.Ok);
+    AssertEq(bad.Values.Len(), 0);
+    AssertEq(bad.Error, "truncated_varint");
+    var good = pb.ReadPackedVarintsChecked("019601");
+    Assert(good.Ok);
+    AssertEq(good.Values.Get(1), 150);
+}
