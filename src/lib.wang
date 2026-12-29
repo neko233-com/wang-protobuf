@@ -38,8 +38,8 @@ fn ReadLE(hex: string, pos: int64, width: int64) -> int64 {
     var v: int64 = 0;
     var i: int64 = width - 1;
     while (i >= 0) {
-        let hi: int64 = HexVal(hex.Substr((pos + i * 2) as int32, 1));
-        let lo: int64 = HexVal(hex.Substr((pos + i * 2 + 1) as int32, 1));
+        const hi: int64 = HexVal(hex.Substr((pos + i * 2) as int32, 1));
+        const lo: int64 = HexVal(hex.Substr((pos + i * 2 + 1) as int32, 1));
         v = v * 256 + hi * 16 + lo;
         i -= 1;
     }
@@ -248,7 +248,7 @@ pub fn ReadPackedVarints(hex: string) -> List<int64> {
 }
 pub fn WritePackedVarints(w: Writer, field: int64, values: List<int64>) -> void {
     if (values.Len() == 0) { return; }
-    let inner: Writer = NewWriter();
+    const inner: Writer = NewWriter();
     var i: int64 = 0;
     while (i < values.Len()) { WriteVarint(inner, values.Get(i as int32)); i += 1; }
     WriteTag(w, field, WireBytes());

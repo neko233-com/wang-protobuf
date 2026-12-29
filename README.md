@@ -35,3 +35,8 @@ Wang 1.0.9 macOS arm64 focused validation:
 `wang test tests --strict -j 1` and `wang test tests --native --strict -j 1`,
 each 9/9 (including full-width golden bytes and malformed/truncated fields).
 No production cross-language generated-code compatibility is claimed.
+
+
+2026-12-29: canonical Wang `const` declarations and a branch-selected
+wang-bytes dependency locked to `44e15f7b388dbb69010033fe22d0ef0464b548de`.
+The previous tag stays unchanged. Strict Mac arm64 VM/native 9/9 each.

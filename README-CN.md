@@ -30,3 +30,6 @@ ZigZag 处理两个有符号边界。Fixed64 有符号位模式往返一致，Re
 
 Wang 1.0.9（macOS arm64）定向 VM 与 Native 均通过 9/9，包括完整位宽 golden
 bytes 和畸形/截断输入；不宣称跨语言生成代码生产验收。
+
+
+2026-12-29：迁移到 `const`，wang-bytes 依赖锁定为 44e15f7；当前 Mac arm64 严格 VM/native 各 9/9。

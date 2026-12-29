@@ -3,6 +3,6 @@ version = 2
 [[packages]]
 name = "bytes"
 git = "https://github.com/neko233-com/wang-bytes"
-selector = "tag"
-tag = "v0.1.0"
-commit = "79281ecec18af861c228e6a39a5a25c54d31bb33"
+selector = "branch"
+tag = "main"
+commit = "44e15f7b388dbb69010033fe22d0ef0464b548de"
