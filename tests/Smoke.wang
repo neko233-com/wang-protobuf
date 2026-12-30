@@ -1,0 +1,7 @@
+import "../src/Lib.wang" as Protobuf;
+
+fn main() {
+    const w = Protobuf.NewWriter();
+    Protobuf.WriteVarintField(w, 1, 150);
+    Io.Println(Protobuf.Bytes(w));
+}

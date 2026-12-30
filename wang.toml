@@ -1,9 +1,9 @@
 [package]
 name = "wang-protobuf"
 version = "0.1.0"
-entry = "src/lib.wang"
+entry = "src/Lib.wang"
 description = "Protocol Buffers proto3 wire codec, built on wang-bytes"
 authors = ["Neko"]
 
 [dependencies]
-bytes = { git = "https://github.com/neko233-com/wang-bytes", branch = "main" }
+ByteCodec = { git = "https://github.com/neko233-com/wang-bytes", branch = "main" }

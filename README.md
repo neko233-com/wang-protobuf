@@ -40,3 +40,7 @@ No production cross-language generated-code compatibility is claimed.
 2026-12-29: canonical Wang `const` declarations and a branch-selected
 wang-bytes dependency locked to `44e15f7b388dbb69010033fe22d0ef0464b548de`.
 The previous tag stays unchanged. Strict Mac arm64 VM/native 9/9 each.
+
+## Canonical owner-safe source
+
+Code-visible aliases `Protobuf` and `ByteCodec`; Git distribution identity and historical tags unchanged. Exact ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce, canonical v3 lock SHA-256 94fe4c30a81dac6bc4d8e22e3858f6cc3855a55abf1149d4724d519a9eeb36c3. Reader/Writer mutation occurs in owning methods; existing free APIs delegate and preserve cursor/first-error/bit-pattern semantics. Protobuf decoder intentionally retains prior permissive zero-extended varint acceptance (8000), not the separate shortest-only Varint contract. CWANG=0 strict retirement compiler19f2689 ownership clean, original nine local wire cases plus independent state/first-error/overlong test actual. No descriptor/production or new native claim.

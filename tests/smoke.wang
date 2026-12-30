@@ -1,7 +1,0 @@
-import "../src/lib.wang" as pb;
-
-fn main() {
-    const w = pb.NewWriter();
-    pb.WriteVarintField(w, 1, 150);
-    Io.Println(pb.Bytes(w));
-}

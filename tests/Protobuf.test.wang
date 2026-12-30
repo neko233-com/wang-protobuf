@@ -1,75 +1,75 @@
-import "../src/lib.wang" as pb;
+import "../src/Lib.wang" as Protobuf;
 
 @Test
 fn encodes_canonical_proto3_varint_and_string() {
-    const w = pb.NewWriter();
-    pb.WriteVarintField(w, 1, 150);
-    pb.WriteStringField(w, 2, "testing");
-    AssertEq(pb.Bytes(w), "089601120774657374696e67");
-    const r = pb.NewReader(pb.Bytes(w));
-    const t1 = pb.ReadTag(r);
-    AssertEq(t1.Field, 1); AssertEq(t1.Wire, 0); AssertEq(pb.ReadVarint(r), 150);
-    const t2 = pb.ReadTag(r);
-    AssertEq(t2.Field, 2); AssertEq(t2.Wire, 2); AssertEq(pb.ReadStringRaw(r), "testing");
-    Assert(pb.BytesAtEnd(r));
+    const w = Protobuf.NewWriter();
+    Protobuf.WriteVarintField(w, 1, 150);
+    Protobuf.WriteStringField(w, 2, "testing");
+    AssertEq(Protobuf.Bytes(w), "089601120774657374696e67");
+    const r = Protobuf.NewReader(Protobuf.Bytes(w));
+    const t1 = Protobuf.ReadTag(r);
+    AssertEq(t1.Field, 1); AssertEq(t1.Wire, 0); AssertEq(Protobuf.ReadVarint(r), 150);
+    const t2 = Protobuf.ReadTag(r);
+    AssertEq(t2.Field, 2); AssertEq(t2.Wire, 2); AssertEq(Protobuf.ReadStringRaw(r), "testing");
+    Assert(Protobuf.BytesAtEnd(r));
 }
 
 @Test
 fn omits_proto3_default_values() {
-    const w = pb.NewWriter();
-    pb.WriteVarintField(w, 1, 0);
-    pb.WriteBoolField(w, 2, false);
-    pb.WriteStringField(w, 3, "");
-    pb.WriteBytesField(w, 4, "");
-    pb.WriteSint64Field(w, 5, 0);
-    AssertEq(pb.Bytes(w), "");
+    const w = Protobuf.NewWriter();
+    Protobuf.WriteVarintField(w, 1, 0);
+    Protobuf.WriteBoolField(w, 2, false);
+    Protobuf.WriteStringField(w, 3, "");
+    Protobuf.WriteBytesField(w, 4, "");
+    Protobuf.WriteSint64Field(w, 5, 0);
+    AssertEq(Protobuf.Bytes(w), "");
 }
 
 @Test
 fn encodes_zigzag_fixed_and_nested_messages() {
-    const inner = pb.NewWriter();
-    pb.WriteVarintField(inner, 1, 7);
-    const w = pb.NewWriter();
-    pb.WriteSint64Field(w, 3, -1);
-    pb.WriteFixed32Field(w, 4, 16909060);
-    pb.WriteFixed64Field(w, 5, 72623859790382856);
-    pb.WriteMessageField(w, 6, pb.Bytes(inner));
-    AssertEq(pb.Bytes(w), "1801250403020129080706050403020132020807");
-    const r = pb.NewReader(pb.Bytes(w));
-    AssertEq(pb.ReadTag(r).Field, 3); AssertEq(pb.ReadSint64(r), -1);
-    AssertEq(pb.ReadTag(r).Field, 4); AssertEq(pb.ReadFixed32(r), 16909060);
-    AssertEq(pb.ReadTag(r).Field, 5); AssertEq(pb.ReadFixed64(r), 72623859790382856);
-    AssertEq(pb.ReadTag(r).Field, 6);
-    const nested = pb.NewReader(pb.ReadBytesRaw(r));
-    AssertEq(pb.ReadTag(nested).Field, 1); AssertEq(pb.ReadVarint(nested), 7);
+    const inner = Protobuf.NewWriter();
+    Protobuf.WriteVarintField(inner, 1, 7);
+    const w = Protobuf.NewWriter();
+    Protobuf.WriteSint64Field(w, 3, -1);
+    Protobuf.WriteFixed32Field(w, 4, 16909060);
+    Protobuf.WriteFixed64Field(w, 5, 72623859790382856);
+    Protobuf.WriteMessageField(w, 6, Protobuf.Bytes(inner));
+    AssertEq(Protobuf.Bytes(w), "1801250403020129080706050403020132020807");
+    const r = Protobuf.NewReader(Protobuf.Bytes(w));
+    AssertEq(Protobuf.ReadTag(r).Field, 3); AssertEq(Protobuf.ReadSint64(r), -1);
+    AssertEq(Protobuf.ReadTag(r).Field, 4); AssertEq(Protobuf.ReadFixed32(r), 16909060);
+    AssertEq(Protobuf.ReadTag(r).Field, 5); AssertEq(Protobuf.ReadFixed64(r), 72623859790382856);
+    AssertEq(Protobuf.ReadTag(r).Field, 6);
+    const nested = Protobuf.NewReader(Protobuf.ReadBytesRaw(r));
+    AssertEq(Protobuf.ReadTag(nested).Field, 1); AssertEq(Protobuf.ReadVarint(nested), 7);
 }
 
 @Test
 fn encodes_negative_int32_as_ten_byte_varint() {
-    const w = pb.NewWriter();
-    pb.WriteInt32(w, -1);
-    AssertEq(pb.Bytes(w), "ffffffffffffffffff01");
-    const w2 = pb.NewWriter();
-    pb.WriteInt32(w2, -2);
-    AssertEq(pb.Bytes(w2), "feffffffffffffffff01");
+    const w = Protobuf.NewWriter();
+    Protobuf.WriteInt32(w, -1);
+    AssertEq(Protobuf.Bytes(w), "ffffffffffffffffff01");
+    const w2 = Protobuf.NewWriter();
+    Protobuf.WriteInt32(w2, -2);
+    AssertEq(Protobuf.Bytes(w2), "feffffffffffffffff01");
 }
 
 @Test
 fn packed_repeated_and_unknown_skip() {
     const vals: List<int64> = List.New();
     vals.Push(3); vals.Push(270); vals.Push(86942);
-    const w = pb.NewWriter();
-    pb.WritePackedVarints(w, 6, vals);
-    pb.WriteVarintField(w, 15, 5);
-    const hex = pb.Bytes(w);
-    const r = pb.NewReader(hex);
-    const t = pb.ReadTag(r);
+    const w = Protobuf.NewWriter();
+    Protobuf.WritePackedVarints(w, 6, vals);
+    Protobuf.WriteVarintField(w, 15, 5);
+    const hex = Protobuf.Bytes(w);
+    const r = Protobuf.NewReader(hex);
+    const t = Protobuf.ReadTag(r);
     AssertEq(t.Field, 6); AssertEq(t.Wire, 2);
-    const packed = pb.ReadPackedVarints(pb.ReadBytesRaw(r));
+    const packed = Protobuf.ReadPackedVarints(Protobuf.ReadBytesRaw(r));
     AssertEq(packed.Len(), 3);
     AssertEq(packed.Get(0), 3); AssertEq(packed.Get(1), 270); AssertEq(packed.Get(2), 86942);
-    const unknown = pb.ReadTag(r);
+    const unknown = Protobuf.ReadTag(r);
     AssertEq(unknown.Field, 15);
-    Assert(pb.SkipField(r, unknown.Wire));
-    Assert(pb.BytesAtEnd(r));
+    Assert(Protobuf.SkipField(r, unknown.Wire));
+    Assert(Protobuf.BytesAtEnd(r));
 }

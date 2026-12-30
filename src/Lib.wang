@@ -1,26 +1,102 @@
 // wang-protobuf — Protocol Buffers proto3 wire format (hex byte windows), built on wang-bytes.
 
-import bytes;
+import ByteCodec;
 // Supports varint, zigzag, fixed32/fixed64, length-delimited strings/bytes/
 // messages, packed repeated varints and unknown-field skipping.
 // Does not generate descriptors; callers write/read fields by number.
 
-pub class Writer { Hex: string; }
-pub class Reader { Hex: string; Pos: int64; Error: string; }
+pub class Writer {
+    Hex: string;
+    fn append(hex: string) { self.Hex += hex; }
+}
+pub class Reader {
+    Hex: string;
+    Pos: int64;
+    Error: string;
+
+    fn readUnsignedVarint() -> uint64 {
+        if (self.Error != "") { return 0; }
+        var result: uint64 = 0;
+        var shift: uint64 = 1;
+        var i: int64 = 0;
+        var pos = self.Pos;
+        while (i < 10) {
+            if (pos < 0 || pos > self.Hex.Len() - 2) { self.Error = "truncated_varint"; return 0; }
+            var b = ReadLE(self.Hex, pos, 1);
+            pos += 2;
+            if (i == 9 && b > 1) { self.Error = "varint_overflow"; return 0; }
+            result += ((b % 128) as uint64) * shift;
+            if (b < 128) { self.Pos = pos; return result; }
+            i += 1;
+            if (i < 10) { shift *= 128; }
+        }
+        self.Error = "varint_overflow";
+        return 0;
+    }
+
+    fn readTag() -> Tag {
+        var start = self.Pos;
+        var value = self.readUnsignedVarint();
+        var field = value / 8;
+        var wire = value % 8;
+        if (self.Error != "") { return new Tag { Field: 0, Wire: -1 }; }
+        if (field == 0 || field > 536870911 || (wire != 0 && wire != 1 && wire != 2 && wire != 5)) {
+            self.Pos = start; self.Error = "invalid_tag"; return new Tag { Field: 0, Wire: -1 };
+        }
+        return new Tag { Field: field as int64, Wire: wire as int64 };
+    }
+
+    fn readUnsignedFixed(width: int64) -> uint64 {
+        if (self.Error != "") { return 0; }
+        if (self.Pos < 0 || self.Pos > self.Hex.Len() - width * 2) { self.Error = "truncated_fixed"; return 0; }
+        var value: uint64 = 0;
+        var i = width - 1;
+        while (i >= 0) {
+            var b = ReadLE(self.Hex, self.Pos + i * 2, 1);
+            value = value * 256 + (b as uint64);
+            i -= 1;
+        }
+        self.Pos += width * 2;
+        return value;
+    }
+
+    fn readBytesRaw() -> string {
+        if (self.Error != "") { return ""; }
+        var start = self.Pos;
+        var n = self.readUnsignedVarint();
+        if (self.Error != "") { return ""; }
+        if (n > ((self.Hex.Len() - self.Pos) / 2) as uint64) {
+            self.Error = "truncated_bytes"; self.Pos = start; return "";
+        }
+        var count = (n as int64) * 2;
+        var out = self.Hex.Substr(self.Pos as int32, count as int32);
+        self.Pos += count;
+        return out;
+    }
+
+    fn skipField(wire: int64) -> bool {
+        if (wire == 0) { var _v = SignedBits(self.readUnsignedVarint()); return self.Error == ""; }
+        if (wire == 1) { var _v = SignedBits(self.readUnsignedFixed(8)); return self.Error == ""; }
+        if (wire == 2) { var _v = self.readBytesRaw(); return self.Error == ""; }
+        if (wire == 5) { var _v = self.readUnsignedFixed(4) as int64; return self.Error == ""; }
+        if (self.Error == "") { self.Error = "unsupported_wire"; }
+        return false;
+    }
+}
 
 pub fn NewWriter() -> Writer { return new Writer { Hex: "" }; }
 pub fn NewReader(hex: string) -> Reader {
     var error = "";
-    if (hex.Len() % 2 != 0 || (hex != "" && !bytes.IsHex(hex))) { error = "invalid_hex"; }
+    if (hex.Len() % 2 != 0 || (hex != "" && !ByteCodec.IsHex(hex))) { error = "invalid_hex"; }
     return new Reader { Hex: hex.ToLower(), Pos: 0, Error: error };
 }
 pub fn ReaderOk(r: Reader) -> bool { return r.Error == ""; }
 pub fn Bytes(w: Writer) -> string { return w.Hex; }
 pub fn BytesAtEnd(r: Reader) -> bool { return !ReaderOk(r) || r.Pos >= r.Hex.Len(); }
 
-fn HexByte(v: int64) -> string { return bytes.HexByte(v); }
+fn HexByte(v: int64) -> string { return ByteCodec.HexByte(v); }
 
-fn HexVal(c: string) -> int64 { return bytes.HexVal(c); }
+fn HexVal(c: string) -> int64 { return ByteCodec.HexVal(c); }
 
 fn LeHex(v: int64, width: int64) -> string {
     var out: string = "";
@@ -46,7 +122,7 @@ fn ReadLE(hex: string, pos: int64, width: int64) -> int64 {
     return v;
 }
 
-fn Append(w: Writer, hex: string) -> void { w.Hex += hex; }
+fn Append(w: Writer, hex: string) -> void { w.append(hex); }
 
 pub fn WireVarint() -> int64 { return 0; }
 pub fn WireFixed64() -> int64 { return 1; }
@@ -164,69 +240,17 @@ pub fn WriteMessageField(w: Writer, field: int64, message_hex: string) -> void {
 // The reader is fail-closed: on malformed values it retains the first
 // failure and does not advance. Returning zero/empty is never success unless
 // ReaderOk is true. BytesAtEnd also stops loops after an error.
-pub fn ReadUnsignedVarint(r: Reader) -> uint64 {
-    if (!ReaderOk(r)) { return 0; }
-    var result: uint64 = 0;
-    var shift: uint64 = 1;
-    var i: int64 = 0;
-    var pos = r.Pos;
-    while (i < 10) {
-        if (pos < 0 || pos > r.Hex.Len() - 2) { r.Error = "truncated_varint"; return 0; }
-        var b = ReadLE(r.Hex, pos, 1);
-        pos += 2;
-        if (i == 9 && b > 1) { r.Error = "varint_overflow"; return 0; }
-        result += ((b % 128) as uint64) * shift;
-        if (b < 128) { r.Pos = pos; return result; }
-        i += 1;
-        if (i < 10) { shift *= 128; }
-    }
-    r.Error = "varint_overflow";
-    return 0;
-}
+pub fn ReadUnsignedVarint(r: Reader) -> uint64 { return r.readUnsignedVarint(); }
 pub fn ReadVarint(r: Reader) -> int64 { return SignedBits(ReadUnsignedVarint(r)); }
 
 pub class Tag { Field: int64; Wire: int64; }
 
-pub fn ReadTag(r: Reader) -> Tag {
-    var start = r.Pos;
-    var value = ReadUnsignedVarint(r);
-    var field = value / 8;
-    var wire = value % 8;
-    if (!ReaderOk(r)) { return new Tag { Field: 0, Wire: -1 }; }
-    if (field == 0 || field > 536870911 || (wire != 0 && wire != 1 && wire != 2 && wire != 5)) {
-        r.Pos = start; r.Error = "invalid_tag"; return new Tag { Field: 0, Wire: -1 };
-    }
-    return new Tag { Field: field as int64, Wire: wire as int64 };
-}
+pub fn ReadTag(r: Reader) -> Tag { return r.readTag(); }
 pub fn ReadSint64(r: Reader) -> int64 { return DecodeZigZag(ReadUnsignedVarint(r)); }
-fn ReadUnsignedFixed(r: Reader, width: int64) -> uint64 {
-    if (!ReaderOk(r)) { return 0; }
-    if (r.Pos < 0 || r.Pos > r.Hex.Len() - width * 2) { r.Error = "truncated_fixed"; return 0; }
-    var value: uint64 = 0;
-    var i = width - 1;
-    while (i >= 0) {
-        var b = ReadLE(r.Hex, r.Pos + i * 2, 1);
-        value = value * 256 + (b as uint64);
-        i -= 1;
-    }
-    r.Pos += width * 2;
-    return value;
-}
+fn ReadUnsignedFixed(r: Reader, width: int64) -> uint64 { return r.readUnsignedFixed(width); }
 pub fn ReadFixed32(r: Reader) -> int64 { return ReadUnsignedFixed(r, 4) as int64; }
 pub fn ReadFixed64(r: Reader) -> int64 { return SignedBits(ReadUnsignedFixed(r, 8)); }
-pub fn ReadBytesRaw(r: Reader) -> string {
-    if (!ReaderOk(r)) { return ""; }
-    var start = r.Pos;
-    var n = ReadUnsignedVarint(r);
-    if (!ReaderOk(r)) { return ""; }
-    if (n > ((r.Hex.Len() - r.Pos) / 2) as uint64) {
-        r.Error = "truncated_bytes"; r.Pos = start; return "";
-    }
-    var count = (n as int64) * 2;
-    var out = r.Hex.Substr(r.Pos as int32, count as int32);
-    r.Pos += count;
-    return out;
-}
+pub fn ReadBytesRaw(r: Reader) -> string { return r.readBytesRaw(); }
 pub fn ReadStringRaw(r: Reader) -> string {
     return Crypto.HexDecode(ReadBytesRaw(r));
 }
@@ -256,11 +280,4 @@ pub fn WritePackedVarints(w: Writer, field: int64, values: List<int64>) -> void 
 }
 
 // Skips one field value after its tag has been read. Returns false on bad wire.
-pub fn SkipField(r: Reader, wire: int64) -> bool {
-    if (wire == 0) { var _v = ReadVarint(r); return ReaderOk(r); }
-    if (wire == 1) { var _v = ReadFixed64(r); return ReaderOk(r); }
-    if (wire == 2) { var _v = ReadBytesRaw(r); return ReaderOk(r); }
-    if (wire == 5) { var _v = ReadFixed32(r); return ReaderOk(r); }
-    if (ReaderOk(r)) { r.Error = "unsupported_wire"; }
-    return false;
-}
+pub fn SkipField(r: Reader, wire: int64) -> bool { return r.skipField(wire); }

@@ -1,8 +1,8 @@
-version = 2
+version = 3
 
 [[packages]]
-name = "bytes"
+name = "ByteCodec"
 git = "https://github.com/neko233-com/wang-bytes"
 selector = "branch"
 tag = "main"
-commit = "44e15f7b388dbb69010033fe22d0ef0464b548de"
+commit = "e5fda831df8bcdfb8f518cdf58fb2223ad042fce"

@@ -33,3 +33,7 @@ bytes 和畸形/截断输入；不宣称跨语言生成代码生产验收。
 
 
 2026-12-29：迁移到 `const`，wang-bytes 依赖锁定为 44e15f7；当前 Mac arm64 严格 VM/native 各 9/9。
+
+## Canonical owner-safe source
+
+Code-visible aliases `Protobuf` and `ByteCodec`; Git distribution identity and historical tags unchanged. Exact ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce, canonical v3 lock SHA-256 94fe4c30a81dac6bc4d8e22e3858f6cc3855a55abf1149d4724d519a9eeb36c3. Reader/Writer mutation occurs in owning methods; existing free APIs delegate and preserve cursor/first-error/bit-pattern semantics. Protobuf decoder intentionally retains prior permissive zero-extended varint acceptance (8000), not the separate shortest-only Varint contract. CWANG=0 strict retirement compiler19f2689 ownership clean, original nine local wire cases plus independent state/first-error/overlong test actual. No descriptor/production or new native claim.
